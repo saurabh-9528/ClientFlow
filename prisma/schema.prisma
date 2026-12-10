@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProjectStatus {
+  draft
+  in_review
+  changes_requested
+  approved
+  handed_over
+}
+
+enum DecisionType {
+  changes_requested
+  approved
+}
+
+enum AuditActorType {
+  agency_owner
+  client_reviewer
+  system
+}
+
+model AgencyUser {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  passwordHash String?  @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  projects         Project[]
+  submittedVersions WebsiteVersion[]
+  createdLinks     ReviewLink[]
+  handovers        HandoverRecord[]
+  sessions         AgencySession[]
+
+  @@map("agency_users")
+}
+
+model AgencySession {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user AgencyUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("agency_sessions")
+}
+
+model Project {
+  id                String        @id @default(uuid()) @db.Uuid
+  ownerId           String        @map("owner_id") @db.Uuid
+  title             String
+  clientName        String        @map("client_name")
+  clientEmail       String?       @map("client_email")
+  targetDomain      String?       @map("target_domain")
+  status            ProjectStatus @default(draft)
+  activeVersionId   String?       @unique @map("active_version_id") @db.Uuid
+  approvedVersionId String?       @unique @map("approved_version_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  owner           AgencyUser       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  versions        WebsiteVersion[] @relation("ProjectVersions")
+  activeVersion   WebsiteVersion?  @relation("ProjectActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  approvedVersion WebsiteVersion?  @relation("ProjectApprovedVersion", fields: [approvedVersionId], references: [id], onDelete: Restrict)
+  reviewLinks     ReviewLink[]
+  decisions       ReviewDecision[]
+  handover        HandoverRecord?
+  auditEvents     AuditEvent[]
+
+  @@index([ownerId, status])
+  @@map("projects")
+}
+
+model WebsiteVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @map("project_id") @db.Uuid
+  versionNumber Int      @map("version_number")
+  previewUrl    String   @map("preview_url")
+  releaseNotes  String   @default("") @map("release_notes")
+  submittedById String   @map("submitted_by_id") @db.Uuid
+  submittedAt   DateTime @default(now()) @map("submitted_at") @db.Timestamptz
+
+  project         Project          @relation("ProjectVersions", fields: [projectId], references: [id], onDelete: Cascade)
+  submittedBy     AgencyUser       @relation(fields: [submittedById], references: [id], onDelete: Restrict)
+  activeFor       Project?         @relation("ProjectActiveVersion")
+  approvedFor     Project?         @relation("ProjectApprovedVersion")
+  reviewLinks     ReviewLink[]
+  decision        ReviewDecision?
+  handovers       HandoverRecord[]
+  auditEvents     AuditEvent[]
+
+  @@unique([projectId, versionNumber])
+  @@unique([projectId, id])
+  @@map("website_versions")
+}
+
+model ReviewLink {
+  id          String    @id @default(uuid()) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  versionId   String    @map("version_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  label       String?
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version   WebsiteVersion   @relation(fields: [projectId, versionId], references: [projectId, id], onDelete: Cascade)
+  createdBy AgencyUser       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  decisions ReviewDecision[]
+
+  @@index([projectId, versionId])
+  @@map("review_links")
+}
+
+model ReviewDecision {
+  id           String       @id @default(uuid()) @db.Uuid
+  projectId    String       @map("project_id") @db.Uuid
+  versionId    String       @unique @map("version_id") @db.Uuid
+  reviewLinkId String       @map("review_link_id") @db.Uuid
+  decision     DecisionType
+  reviewerName String       @map("reviewer_name")
+  comment      String?
+  decidedAt    DateTime     @default(now()) @map("decided_at") @db.Timestamptz
+
+  project    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version    WebsiteVersion @relation(fields: [projectId, versionId], references: [projectId, id], onDelete: Cascade)
+  reviewLink ReviewLink     @relation(fields: [reviewLinkId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, versionId])
+  @@index([projectId, decidedAt])
+  @@map("review_decisions")
+}
+
+model HandoverRecord {
+  id                               String   @id @default(uuid()) @db.Uuid
+  projectId                        String   @unique @map("project_id") @db.Uuid
+  approvedVersionId                String   @map("approved_version_id") @db.Uuid
+  recipientName                    String   @map("recipient_name")
+  recipientEmail                   String?  @map("recipient_email")
+  credentialsTransferredExternally Boolean  @default(false) @map("credentials_transferred_externally")
+  checklistJson                    Json     @map("checklist_json")
+  artifactLinksJson                Json     @map("artifact_links_json")
+  handedOverById                   String   @map("handed_over_by_id") @db.Uuid
+  handedOverAt                     DateTime @default(now()) @map("handed_over_at") @db.Timestamptz
+
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  approvedVersion WebsiteVersion @relation(fields: [projectId, approvedVersionId], references: [projectId, id], onDelete: Restrict)
+  handedOverBy    AgencyUser     @relation(fields: [handedOverById], references: [id], onDelete: Restrict)
+
+  @@map("handover_records")
+}
+
+model AuditEvent {
+  id              String         @id @default(uuid()) @db.Uuid
+  projectId       String         @map("project_id") @db.Uuid
+  versionId       String?        @map("version_id") @db.Uuid
+  actorType       AuditActorType @map("actor_type")
+  actorIdentifier String         @map("actor_identifier")
+  eventType       String         @map("event_type")
+  metadataJson    Json           @default("{}") @map("metadata_json")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version WebsiteVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+  @@map("audit_events")
+}
+
+model LoginRateLimitBucket {
+  key       String   @id
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  attempts LoginRateLimitAttempt[]
+
+  @@index([updatedAt])
+  @@map("login_rate_limit_buckets")
+}
+
+model LoginRateLimitAttempt {
+  id             String   @id @default(uuid()) @db.Uuid
+  bucketKey      String   @map("bucket_key")
+  attemptGroupId String   @map("attempt_group_id") @db.Uuid
+  status         String
+  createdAt      DateTime @map("created_at") @db.Timestamptz
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+
+  bucket LoginRateLimitBucket @relation(fields: [bucketKey], references: [key], onDelete: Cascade)
+
+  @@index([bucketKey, expiresAt])
+  @@index([attemptGroupId])
+  @@index([expiresAt])
+  @@map("login_rate_limit_attempts")
+}

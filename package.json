@@ -1,0 +1,49 @@
+{
+  "name": "clientflow",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node ./node_modules/next/dist/bin/next dev",
+    "build": "node ./node_modules/next/dist/bin/next build",
+    "start": "node ./node_modules/next/dist/bin/next start",
+    "lint": "node ./node_modules/eslint/bin/eslint.js",
+    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "test": "node ./node_modules/tsx/dist/cli.mjs --test tests/workflow.test.ts",
+    "test:health-env": "node ./node_modules/tsx/dist/cli.mjs --test tests/health-env.test.ts",
+    "test:rate-limit": "node ./node_modules/tsx/dist/cli.mjs --test tests/rate-limit.test.ts",
+    "test:auth": "node ./node_modules/tsx/dist/cli.mjs --test tests/auth.test.ts",
+    "test:projects": "node ./node_modules/tsx/dist/cli.mjs --test tests/projects.test.ts",
+    "test:versions": "node ./node_modules/tsx/dist/cli.mjs --test tests/versions.test.ts",
+    "test:review-links": "node ./node_modules/tsx/dist/cli.mjs --test tests/review-links.test.ts",
+    "test:phase2": "node ./node_modules/tsx/dist/cli.mjs --test tests/phase2-integration.test.ts",
+    "test:review-read": "node ./node_modules/tsx/dist/cli.mjs --test tests/review-read.test.ts",
+    "test:review-decisions": "node ./node_modules/tsx/dist/cli.mjs --test tests/review-decisions.test.ts",
+    "test:phase3": "node ./node_modules/tsx/dist/cli.mjs --test tests/phase3-integration.test.ts",
+    "test:handover": "node ./node_modules/tsx/dist/cli.mjs --test tests/handover.test.ts",
+    "test:e2e": "node ./node_modules/tsx/dist/cli.mjs tests/e2e-lifecycle.ts",
+    "prisma:validate": "node ./node_modules/prisma/build/index.js validate",
+    "prisma:generate": "node ./node_modules/prisma/build/index.js generate",
+    "agency:create": "node ./node_modules/tsx/dist/cli.mjs scripts/create-agency-user.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "dotenv": "^16.4.7",
+    "next": "^16.0.0",
+    "pg": "^8.13.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.17.0",
+    "eslint-config-next": "^16.0.0",
+    "playwright": "1.65.2",
+    "prisma": "^7.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
